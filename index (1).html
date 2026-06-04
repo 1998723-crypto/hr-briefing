@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HR 데일리 브리핑</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600&family=Noto+Sans+KR:wght@300;400;500&display=swap');
+  :root {
+    --ink:#1a1814;--ink-soft:#4a4640;--ink-muted:#8a8680;
+    --paper:#faf8f4;--paper-warm:#f2ede4;--rule:#ddd8ce;
+    --accent:#b85c2c;--accent-light:#f5ede6;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--paper);color:var(--ink);font-family:'Noto Sans KR',sans-serif;min-height:100vh;}
+  header{border-bottom:2px solid var(--ink);padding:2rem 0 1rem;text-align:center;}
+  .header-label{font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:.5rem;}
+  .header-title{font-family:'Noto Serif KR',serif;font-size:clamp(24px,5vw,42px);font-weight:600;}
+  .header-date{margin-top:.6rem;font-size:13px;color:var(--ink-muted);letter-spacing:.05em;}
+  .header-rule{height:1px;background:var(--rule);margin-top:1rem;}
+  main{max-width:780px;margin:0 auto;padding:2rem 1.25rem 4rem;}
+  #loading{text-align:center;padding:5rem 0;}
+  .loading-spinner{width:32px;height:32px;border:2px solid var(--rule);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 1.25rem;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading-text{font-size:14px;color:var(--ink-muted);line-height:1.8;}
+  #error{display:none;text-align:center;padding:4rem 0;}
+  .error-title{font-size:16px;font-weight:500;margin-bottom:.5rem;color:var(--accent);}
+  .error-msg{font-size:13px;color:var(--ink-muted);margin-bottom:1.5rem;}
+  #briefing{display:none;}
+  .section-label{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:1.5rem;padding-bottom:.5rem;border-bottom:1px solid var(--rule);}
+  .news-item{display:grid;grid-template-columns:3px 1fr;gap:0 1.25rem;padding:1.4rem 0;border-bottom:1px solid var(--rule);animation:fadeUp .4s ease both;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+  .news-accent-bar{background:var(--rule);border-radius:2px;margin-top:4px;}
+  .news-item.high .news-accent-bar{background:var(--accent);}
+  .news-meta{display:flex;align-items:center;gap:8px;margin-bottom:.4rem;}
+  .news-category{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:500;}
+  .news-badge{font-size:10px;background:var(--accent);color:#fff;padding:1px 6px;border-radius:2px;}
+  .news-title{font-family:'Noto Serif KR',serif;font-size:clamp(15px,2.5vw,17px);font-weight:600;line-height:1.45;margin-bottom:.55rem;}
+  .news-summary{font-size:13.5px;line-height:1.85;color:var(--ink-soft);margin-bottom:.7rem;}
+  .news-sources{display:flex;flex-wrap:wrap;gap:6px;}
+  .source-link{font-size:11px;color:var(--ink-muted);text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:1px;transition:color .15s,border-color .15s;}
+  .source-link:hover{color:var(--accent);border-color:var(--accent);}
+  footer{text-align:center;padding:1.5rem;border-top:1px solid var(--rule);font-size:11px;color:var(--ink-muted);}
+  .refresh-btn{display:inline-flex;align-items:center;gap:6px;margin-top:1rem;padding:8px 18px;font-size:12px;font-family:'Noto Sans KR',sans-serif;color:var(--ink-soft);background:none;border:1px solid var(--rule);border-radius:2px;cursor:pointer;transition:border-color .15s,color .15s;}
+  .refresh-btn:hover{border-color:var(--ink-soft);color:var(--ink);}
+  .refresh-btn svg{width:13px;height:13px;}
+  #setup{display:none;max-width:420px;margin:4rem auto;padding:2rem;background:var(--paper-warm);border:1px solid var(--rule);border-radius:4px;text-align:center;}
+  #setup h2{font-size:16px;margin-bottom:.5rem;font-family:'Noto Serif KR',serif;}
+  #setup p{font-size:13px;color:var(--ink-muted);margin-bottom:1.25rem;line-height:1.7;}
+  #setup a{color:var(--accent);}
+  #apiKeyInput{width:100%;padding:10px 12px;font-size:13px;font-family:monospace;border:1px solid var(--rule);background:var(--paper);border-radius:2px;margin-bottom:.75rem;outline:none;}
+  #apiKeyInput:focus{border-color:var(--accent);}
+  #saveKey{width:100%;padding:10px;font-size:13px;font-family:'Noto Sans KR',sans-serif;background:var(--ink);color:var(--paper);border:none;border-radius:2px;cursor:pointer;}
+  #saveKey:hover{background:var(--accent);}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-label">AI-Powered · Daily Intelligence</div>
+  <div class="header-title">HR 데일리 브리핑</div>
+  <div class="header-date" id="headerDate"></div>
+  <div class="header-rule"></div>
+</header>
+
+<div id="setup">
+  <h2>API 키 입력</h2>
+  <p>
+    <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a>에서<br>
+    무료 API 키를 발급받아 입력하세요.<br><br>
+    <span style="font-size:12px;">이 기기에만 저장되며 외부로 전송되지 않습니다.</span>
+  </p>
+  <input id="apiKeyInput" type="password" placeholder="AIza..." spellcheck="false">
+  <button id="saveKey" onclick="saveApiKey()">저장하고 시작하기</button>
+</div>
+
+<main>
+  <div id="loading">
+    <div class="loading-spinner"></div>
+    <div class="loading-text" id="loadingText">
+      오늘의 HR 이슈를 검색하고 있습니다<br>
+      <span style="font-size:12px;">잠시만 기다려 주세요 (약 20~30초)</span>
+    </div>
+  </div>
+  <div id="error">
+    <div class="error-title">브리핑을 불러오지 못했습니다</div>
+    <div class="error-msg" id="errorMsg"></div>
+    <button class="refresh-btn" onclick="startBriefing()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.5 9A9 9 0 0 0 5.6 5.6L1 10m22 4l-4.6 4.4A9 9 0 0 1 3.5 15"/></svg>
+      다시 시도
+    </button>
+  </div>
+  <div id="briefing">
+    <div class="section-label" id="briefingLabel"></div>
+    <div id="newsList"></div>
+    <div style="text-align:center;margin-top:2rem;">
+      <button class="refresh-btn" onclick="startBriefing()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.5 9A9 9 0 0 0 5.6 5.6L1 10m22 4l-4.6 4.4A9 9 0 0 1 3.5 15"/></svg>
+        새로고침
+      </button>
+    </div>
+  </div>
+</main>
+<footer id="footerBar" style="display:none">
+  Google AI (Gemini) 웹 검색 기반 자동 요약 · <span id="footerTime"></span> 생성
+</footer>
+
+<script>
+const WEEKDAYS=['일','월','화','수','목','금','토'];
+const CAT_EMOJI={'채용·인재':'👥','노동법·정책':'⚖️','조직문화':'🏢','보상·복리후생':'💰','HR 테크':'💻','다양성·포용':'🤝','교육·개발':'📚','일반':'📰'};
+
+function getApiKey(){return localStorage.getItem('hr_gemini_key')||'';}
+function saveApiKey(){
+  const key=document.getElementById('apiKeyInput').value.trim();
+  if(!key.startsWith('AIza'))return alert('올바른 Google AI Studio 키를 입력해 주세요. (AIza로 시작)');
+  localStorage.setItem('hr_gemini_key',key);
+  document.getElementById('setup').style.display='none';
+  startBriefing();
+}
+function show(id){
+  ['setup','loading','error','briefing'].forEach(x=>
+    document.getElementById(x).style.display=x===id?'block':'none');
+}
+function setDate(){
+  const now=new Date();
+  const d=`${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 (${WEEKDAYS[now.getDay()]})`;
+  document.getElementById('headerDate').textContent=d;
+  return d;
+}
+
+async function startBriefing(){
+  const key=getApiKey();
+  if(!key){show('setup');return;}
+  show('loading');
+  document.getElementById('footerBar').style.display='none';
+  const today=setDate();
+
+  const prompt=`오늘(${today}) HR(인사관리) 분야 주요 이슈 5~7개를 구글 검색 후 아래 JSON으로만 반환하세요. 마크다운·설명 없이 JSON만.
+
+{"items":[{"title":"제목(40자이내)","summary":"3~4문장 요약. 수치 포함.","category":"채용·인재|노동법·정책|조직문화|보상·복리후생|HR 테크|다양성·포용|교육·개발|일반","importance":"high또는normal","sources":[{"name":"출처명","url":"URL"}]}]}
+
+importance high 최대 2개. 한국·글로벌 혼합.`;
+
+  try{
+    const res=await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+      {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          contents:[{parts:[{text:prompt}]}],
+          tools:[{google_search:{}}]
+        })
+      }
+    );
+    if(!res.ok){
+      const err=await res.json();
+      throw new Error(err.error?.message||`API 오류 ${res.status}`);
+    }
+    const data=await res.json();
+    const text=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+    const clean=text.replace(/```json|```/g,'').trim();
+    const match=clean.match(/\{[\s\S]*\}/);
+    const parsed=JSON.parse(match?match[0]:clean);
+    renderBriefing(parsed.items||[],today);
+  }catch(e){
+    show('error');
+    document.getElementById('errorMsg').textContent=e.message;
+  }
+}
+
+function renderBriefing(items,today){
+  const now=new Date();
+  document.getElementById('briefingLabel').textContent=`${today} · ${items.length}개 주요 이슈`;
+  document.getElementById('newsList').innerHTML=items.map((item,i)=>{
+    const emoji=CAT_EMOJI[item.category]||'📰';
+    const isHigh=item.importance==='high';
+    const srcs=(item.sources||[]).map(s=>
+      s.url?`<a class="source-link" href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`
+           :`<span class="source-link" style="cursor:default">${s.name}</span>`
+    ).join('');
+    return `
+      <div class="news-item ${isHigh?'high':''}" style="animation-delay:${i*.07}s">
+        <div class="news-accent-bar"></div>
+        <div>
+          <div class="news-meta">
+            <span class="news-category">${emoji} ${item.category}</span>
+            ${isHigh?'<span class="news-badge">주요</span>':''}
+          </div>
+          <div class="news-title">${item.title}</div>
+          <div class="news-summary">${item.summary}</div>
+          ${srcs?`<div class="news-sources">${srcs}</div>`:''}
+        </div>
+      </div>`;
+  }).join('');
+  show('briefing');
+  document.getElementById('footerTime').textContent=
+    `${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+  document.getElementById('footerBar').style.display='block';
+}
+
+setDate();
+if(getApiKey())startBriefing();else show('setup');
+</script>
+</body>
+</html>
